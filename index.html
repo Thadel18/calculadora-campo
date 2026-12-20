@@ -58,16 +58,20 @@ tr.cur td{background:var(--hi);font-weight:700}
 .line input[readonly]{background:transparent;border-color:transparent}
 .line #x{background:var(--hi);border-color:var(--accent)}
 @media (max-width:560px){.panel{padding:12px}.line{gap:4px}.line .arr{font-size:.85rem}}
+.mt td:nth-child(n+2),.mt th:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}.mt th{font-size:.85rem;color:var(--muted);font-weight:600}
+.pill{display:inline-block;font-size:.85rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin:0 0 14px}.pill.ok{background:var(--hi);color:var(--accent);border-color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
 <main>
 <h1>Regla de tres y conversor de unidades</h1>
 <p class="sub">Calcula proporciones y convierte medidas sin conexión a internet.</p>
+<div id="off" class="pill" role="status">Preparando uso sin internet…</div>
 <nav role="tablist" aria-label="Herramientas">
 <button role="tab" aria-selected="true" data-tab="simple">Regla de tres simple</button>
 <button role="tab" aria-selected="false" data-tab="comp">Regla de tres compuesta</button>
 <button role="tab" aria-selected="false" data-tab="conv">Conversor de unidades</button>
+<button role="tab" aria-selected="false" data-tab="mix">Mezcla aceite y gasolina</button>
 </nav>
 
 <section id="simple" class="panel">
@@ -116,6 +120,21 @@ tr.cur td{background:var(--hi);font-weight:700}
 </div>
 <div id="vOut" aria-live="polite"></div>
 <div class="tablewrap"><table><caption class="hint" style="text-align:left;caption-side:top">Equivalencias en todas las unidades</caption><tbody id="allT"></tbody></table></div>
+</section>
+<section id="mix" class="panel" hidden>
+<p class="hint" style="margin-top:0">Proporción 50:1 = 50 partes de gasolina por 1 de aceite (2 %), es decir, 20 mL de aceite por cada litro. Usa aceite para motor de 2 tiempos y revisa la proporción que indica el fabricante de tu equipo.</p>
+<div class="row" style="margin-bottom:14px">
+<div><label for="mRatio">Proporción (partes de gasolina por 1 de aceite)</label><input id="mRatio" inputmode="decimal" value="50"></div>
+<div></div>
+</div>
+<div class="row">
+<div><label for="mAmt">Cantidad de gasolina</label><input id="mAmt" inputmode="decimal" value="1"></div>
+<div><label for="mUnit">Unidad</label><select id="mUnit"><option value="l">Litros</option><option value="gal">Galones (US)</option></select></div>
+</div>
+<div id="mOut" aria-live="polite"></div>
+<div class="tablewrap mt"><table><caption class="hint" style="text-align:left;caption-side:top">Por litro de gasolina</caption><thead><tr><th>Gasolina (L)</th><th>Aceite (mL)</th><th>Aceite (oz)</th></tr></thead><tbody id="tbL"></tbody></table></div>
+<div class="tablewrap mt"><table><caption class="hint" style="text-align:left;caption-side:top">Por galón de gasolina (galón US = 3,785 L)</caption><thead><tr><th>Gasolina (gal)</th><th>Aceite (mL)</th><th>Aceite (oz)</th></tr></thead><tbody id="tbG"></tbody></table></div>
+<p class="hint">oz = onzas líquidas US (1 oz = 29,57 mL). Mide el aceite en un recipiente graduado y mezcla en un envase aparte, agitando bien antes de llenar el tanque.</p>
 </section>
 </main>
 
@@ -177,6 +196,20 @@ $("cCalc").onclick=function(){var base=num($("cBase").value);
  $("cOut").innerHTML='<div class="result"><b>'+($("cName").value.trim()||"Resultado")+' = '+fmt(res)+'</b><small>'+fmt(base)+' × '+steps.join(" × ")+'</small></div>'};
 $("cClear").onclick=function(){$("cBase").value="";$("factors").innerHTML="";addFactor();addFactor();$("cOut").innerHTML=""};
 
+/* mezcla aceite y gasolina */
+var GAL=3.785411784,OZ=29.5735295625;
+function f1(n){return fmt(Math.round(n*10)/10)}
+function mixRows(list,k,r){return list.map(function(v){var ml=v*k*1000/r;return "<tr><td>"+fmt(v)+"</td><td>"+f1(ml)+"</td><td>"+f1(ml/OZ)+"</td></tr>"}).join("")}
+function mixCalc(){var r=num($("mRatio").value),amt=num($("mAmt").value),u=$("mUnit").value;
+ if(isNaN(r)||r<=0){$("mOut").innerHTML=err("Escribe una proporción mayor que cero. Ejemplo: 50.");$("tbL").innerHTML="";$("tbG").innerHTML="";return}
+ $("tbL").innerHTML=mixRows([0.5,1,2,3,4,5,10,20],1,r);
+ $("tbG").innerHTML=mixRows([0.25,0.5,1,2,3,4,5,10],GAL,r);
+ if(isNaN(amt)||amt<0){$("mOut").innerHTML=err("Escribe una cantidad de gasolina válida.");return}
+ var L=u==="gal"?amt*GAL:amt,ml=L*1000/r;
+ $("mOut").innerHTML='<div class="result"><b>'+f1(ml)+' mL de aceite</b><small>= '+f1(ml/OZ)+' onzas líquidas (US) para '+fmt(amt)+(u==="gal"?" gal":" L")+' de gasolina a '+fmt(r)+':1. Mezcla total aproximada: '+fmt(Math.round((L+ml/1000)*100)/100)+' L.</small></div>'}
+["mRatio","mAmt"].forEach(function(i){$(i).addEventListener("input",mixCalc)});$("mUnit").addEventListener("change",mixCalc);
+mixCalc();
+
 /* conversor */
 var U={
  mass:{n:"Masa",u:[["mg","Miligramo (mg)",1e-6],["g","Gramo (g)",1e-3],["kg","Kilogramo (kg)",1],["t","Tonelada métrica (t)",1000],["oz","Onza (oz)",0.028349523125],["lb","Libra (lb)",0.45359237],["arroba","Arroba (25 lb)",11.33980925],["qq","Quintal (100 lb)",45.359237]]},
@@ -200,7 +233,12 @@ function render(){var c=$("cat").value,v=num($("vIn").value),f=$("uFrom").value,
 $("cat").onchange=fillUnits;["vIn","uFrom","uTo"].forEach(function(i){$(i).addEventListener("input",render);$(i).addEventListener("change",render)});
 $("swap").onclick=function(){var a=$("uFrom").value;$("uFrom").value=$("uTo").value;$("uTo").value=a;render()};
 fillUnits();
-if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+(function(){var o=$("off");function ok(t){o.textContent=t;o.className="pill ok"}
+if(location.protocol==="file:"){ok("Archivo local: funciona sin internet");return}
+if(!("serviceWorker" in navigator)){o.textContent="Abre con internet una vez para guardarla";return}
+navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(function(){o.textContent="No se pudo guardar para uso sin internet"});
+navigator.serviceWorker.ready.then(function(){ok("✔ Lista para usar sin internet")});
+})();
 })();
 </script>
 </body>
